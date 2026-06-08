@@ -46,6 +46,11 @@ public class Announcement {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime publishTime;
     
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime scheduledPublishTime;
+    
+    private Integer currentVersion;
+    
     private Integer viewCount;
     
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

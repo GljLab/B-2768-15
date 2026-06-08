@@ -110,3 +110,70 @@ export function getAnnouncementStatistics(id) {
     method: 'get'
   })
 }
+
+export function getAdminComments(announcementId, sortBy = 'latest') {
+  return request({
+    url: `/admin/announcements/${announcementId}/comments`,
+    method: 'get',
+    params: { sortBy }
+  })
+}
+
+export function addAdminComment(announcementId, data) {
+  return request({
+    url: `/admin/announcements/${announcementId}/comments`,
+    method: 'post',
+    data
+  })
+}
+
+export function deleteAdminComment(commentId, reason) {
+  return request({
+    url: `/admin/announcements/comments/${commentId}`,
+    method: 'delete',
+    data: { reason }
+  })
+}
+
+export function toggleAdminCommentLike(commentId) {
+  return request({
+    url: `/admin/announcements/comments/${commentId}/like`,
+    method: 'post'
+  })
+}
+
+export function getAnnouncementAnalytics(id) {
+  return request({
+    url: `/admin/announcements/${id}/analytics`,
+    method: 'get'
+  })
+}
+
+export function getInfluenceReport() {
+  return request({
+    url: '/admin/announcements/influence-report',
+    method: 'get'
+  })
+}
+
+export function sendBatchReminder(data) {
+  return request({
+    url: '/admin/announcements/batch-reminder',
+    method: 'post',
+    data
+  })
+}
+
+export function getAdminVersionHistory(announcementId) {
+  return request({
+    url: `/announcements/${announcementId}/versions`,
+    method: 'get'
+  })
+}
+
+export function getAdminVersion(announcementId, versionNumber) {
+  return request({
+    url: `/announcements/${announcementId}/versions/${versionNumber}`,
+    method: 'get'
+  })
+}

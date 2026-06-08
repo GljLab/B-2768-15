@@ -10,12 +10,15 @@ import com.employee.entity.Announcement;
 import com.employee.entity.AnnouncementReadRecord;
 import com.employee.entity.AnnouncementTarget;
 import com.employee.entity.Employee;
+import com.employee.entity.SystemMessage;
 import com.employee.mapper.AnnouncementMapper;
 import com.employee.mapper.AnnouncementReadRecordMapper;
 import com.employee.mapper.AnnouncementTargetMapper;
 import com.employee.mapper.EmployeeMapper;
+import com.employee.mapper.SystemMessageMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -32,6 +35,9 @@ public class AnnouncementService {
     private final AnnouncementReadRecordMapper readRecordMapper;
     private final EmployeeMapper employeeMapper;
     private final AnnouncementCategoryService categoryService;
+    @Lazy
+    private final AnnouncementVersionService versionService;
+    private final SystemMessageMapper systemMessageMapper;
     
     public List<Announcement> getEmployeeAnnouncements(Long employeeId) {
         return announcementMapper.selectEmployeeAnnouncements(employeeId);
@@ -110,8 +116,22 @@ public class AnnouncementService {
                 throw new IllegalArgumentException("置顶信息最多3条");
             }
         }
+
+        boolean contentChanged = (request.getContent() != null && !request.getContent().equals(announcement.getContent()))
+                || (request.getTitle() != null && !request.getTitle().equals(announcement.getTitle()));
+        
+        if (contentChanged && announcement.getPublishStatus() == 1) {
+            versionService.saveVersion(announcement, 
+                request.getRevisionNote() != null ? request.getRevisionNote() : "内容更新",
+                publisherId, "管理员");
+            announcement.setCurrentVersion(announcement.getCurrentVersion() + 1);
+        }
         
         BeanUtils.copyProperties(request, announcement);
+        
+        if (request.getScheduledPublishTime() != null && request.getPublishStatus() != null && request.getPublishStatus() == 3) {
+            announcement.setPublishStatus(3);
+        }
         
         if (request.getPublishStatus() != null && request.getPublishStatus() == 1 && announcement.getPublishTime() == null) {
             announcement.setPublishTime(LocalDateTime.now());
@@ -119,6 +139,12 @@ public class AnnouncementService {
         }
         
         announcementMapper.updateById(announcement);
+
+        if (contentChanged && announcement.getPublishStatus() == 1) {
+            versionService.notifyReadersAboutUpdate(announcement.getId(), 
+                "v" + announcement.getCurrentVersion(),
+                request.getRevisionNote());
+        }
         
         if (request.getTargets() != null) {
             LambdaQueryWrapper<AnnouncementTarget> wrapper = new LambdaQueryWrapper<>();
@@ -179,7 +205,7 @@ public class AnnouncementService {
         announcementMapper.deleteById(announcementId);
     }
     
-    private void createReadRecords(Long announcementId) {
+    public void createReadRecords(Long announcementId) {
         List<Long> targetEmployeeIds = targetMapper.selectTargetEmployeeIds(announcementId);
         
         for (Long employeeId : targetEmployeeIds) {

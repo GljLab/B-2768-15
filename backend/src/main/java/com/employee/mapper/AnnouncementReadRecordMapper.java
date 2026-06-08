@@ -26,4 +26,8 @@ public interface AnnouncementReadRecordMapper extends BaseMapper<AnnouncementRea
     @Select("SELECT COUNT(*) FROM announcement_read_record " +
             "WHERE announcement_id = #{announcementId} AND is_confirmed = 1")
     int countConfirmedByAnnouncementId(@Param("announcementId") Long announcementId);
+
+    @Select("SELECT DISTINCT employee_id FROM announcement_read_record " +
+            "WHERE announcement_id = #{announcementId} AND is_read = 1")
+    List<Long> selectReadEmployeeIds(@Param("announcementId") Long announcementId);
 }

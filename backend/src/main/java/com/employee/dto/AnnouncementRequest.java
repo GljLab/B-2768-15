@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
@@ -48,8 +49,15 @@ public class AnnouncementRequest {
     @Schema(description = "附件信息JSON")
     private String attachments;
     
-    @Schema(description = "发布状态: 0=待发布, 1=已发布")
+    @Schema(description = "发布状态: 0=待发布, 1=已发布, 3=定时发布")
     private Integer publishStatus;
+    
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @Schema(description = "定时发布时间")
+    private LocalDateTime scheduledPublishTime;
+    
+    @Schema(description = "修订说明(修改时填写)")
+    private String revisionNote;
     
     @Schema(description = "接收范围")
     private List<TargetRequest> targets;

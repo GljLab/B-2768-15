@@ -858,3 +858,115 @@ CREATE TABLE IF NOT EXISTS growth_plan (
     INDEX idx_employee_id (employee_id),
     INDEX idx_cycle_id (cycle_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='员工成长计划表';
+
+ALTER TABLE announcement ADD COLUMN scheduled_publish_time DATETIME DEFAULT NULL COMMENT '定时发布时间';
+ALTER TABLE announcement ADD COLUMN current_version INT DEFAULT 1 COMMENT '当前版本号';
+
+CREATE TABLE IF NOT EXISTS announcement_comment (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '评论ID',
+    announcement_id BIGINT NOT NULL COMMENT '公告ID',
+    parent_id BIGINT DEFAULT NULL COMMENT '父评论ID(一级评论为NULL)',
+    reply_to_id BIGINT DEFAULT NULL COMMENT '回复的评论ID',
+    author_id BIGINT NOT NULL COMMENT '评论者ID',
+    author_name VARCHAR(50) COMMENT '评论者姓名',
+    author_type TINYINT DEFAULT 2 COMMENT '评论者类型: 1=管理员, 2=员工',
+    content TEXT NOT NULL COMMENT '评论内容',
+    is_anonymous TINYINT DEFAULT 0 COMMENT '是否匿名: 1=是, 0=否',
+    like_count INT DEFAULT 0 COMMENT '点赞数',
+    is_official TINYINT DEFAULT 0 COMMENT '是否官方回复: 1=是, 0=否',
+    is_deleted TINYINT DEFAULT 0 COMMENT '是否删除: 1=是, 0=否',
+    delete_reason VARCHAR(500) DEFAULT NULL COMMENT '删除原因',
+    deleted_by BIGINT DEFAULT NULL COMMENT '删除人ID',
+    deleted_at DATETIME DEFAULT NULL COMMENT '删除时间',
+    mention_ids VARCHAR(500) DEFAULT NULL COMMENT '@的人员ID列表(逗号分隔)',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_announcement_id (announcement_id),
+    INDEX idx_parent_id (parent_id),
+    INDEX idx_author_id (author_id),
+    INDEX idx_is_deleted (is_deleted),
+    INDEX idx_like_count (like_count)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公告评论表';
+
+CREATE TABLE IF NOT EXISTS comment_like (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '点赞ID',
+    comment_id BIGINT NOT NULL COMMENT '评论ID',
+    user_id BIGINT NOT NULL COMMENT '点赞用户ID',
+    user_type TINYINT NOT NULL COMMENT '用户类型: 1=管理员, 2=员工',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '点赞时间',
+    UNIQUE KEY uk_comment_user (comment_id, user_id, user_type),
+    INDEX idx_comment_id (comment_id),
+    INDEX idx_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='评论点赞表';
+
+CREATE TABLE IF NOT EXISTS announcement_version (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '版本ID',
+    announcement_id BIGINT NOT NULL COMMENT '公告ID',
+    version_number INT NOT NULL COMMENT '版本号',
+    title VARCHAR(200) NOT NULL COMMENT '标题快照',
+    content TEXT COMMENT '内容快照',
+    revision_note VARCHAR(500) DEFAULT NULL COMMENT '修订说明',
+    revised_by BIGINT NOT NULL COMMENT '修订人ID',
+    revised_by_name VARCHAR(50) COMMENT '修订人姓名',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    INDEX idx_announcement_id (announcement_id),
+    INDEX idx_version_number (version_number)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公告版本历史表';
+
+CREATE TABLE IF NOT EXISTS announcement_read_duration (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '记录ID',
+    announcement_id BIGINT NOT NULL COMMENT '公告ID',
+    employee_id BIGINT NOT NULL COMMENT '员工ID',
+    enter_time DATETIME NOT NULL COMMENT '进入页面时间',
+    leave_time DATETIME COMMENT '离开页面时间',
+    duration_seconds INT DEFAULT 0 COMMENT '阅读时长(秒)',
+    is_valid TINYINT DEFAULT 1 COMMENT '是否有效(超2小时为无效)',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    INDEX idx_announcement_id (announcement_id),
+    INDEX idx_employee_id (employee_id),
+    INDEX idx_is_valid (is_valid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公告阅读时长表';
+
+CREATE TABLE IF NOT EXISTS announcement_reminder_record (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '催办记录ID',
+    announcement_id BIGINT NOT NULL COMMENT '公告ID',
+    employee_id BIGINT NOT NULL COMMENT '被催办员工ID',
+    employee_name VARCHAR(50) COMMENT '被催办员工姓名',
+    reminder_type TINYINT DEFAULT 1 COMMENT '催办类型: 1=手动催办, 2=自动催办',
+    reminder_method TINYINT DEFAULT 1 COMMENT '催办方式: 1=站内消息',
+    reminder_time DATETIME NOT NULL COMMENT '催办时间',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    INDEX idx_announcement_id (announcement_id),
+    INDEX idx_employee_id (employee_id),
+    INDEX idx_reminder_time (reminder_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公告催办记录表';
+
+CREATE TABLE IF NOT EXISTS system_message (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '消息ID',
+    recipient_id BIGINT NOT NULL COMMENT '接收者ID',
+    recipient_type TINYINT NOT NULL COMMENT '接收者类型: 1=管理员, 2=员工',
+    title VARCHAR(200) NOT NULL COMMENT '消息标题',
+    content TEXT COMMENT '消息内容',
+    message_type VARCHAR(50) NOT NULL COMMENT '消息类型: ANNOUNCEMENT_PUBLISH/ANNOUNCEMENT_UPDATE/ANNOUNCEMENT_REMINDER/COMMENT_REPLY/COMMENT_MENTION/URGE_CONFIRM/SCHEDULED_PUBLISH',
+    related_id BIGINT COMMENT '关联ID(如公告ID)',
+    is_read TINYINT DEFAULT 0 COMMENT '是否已读: 1=是, 0=否',
+    read_time DATETIME COMMENT '阅读时间',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    INDEX idx_recipient_id (recipient_id),
+    INDEX idx_recipient_type (recipient_type),
+    INDEX idx_is_read (is_read),
+    INDEX idx_message_type (message_type),
+    INDEX idx_created_at (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统消息表';
+
+CREATE TABLE IF NOT EXISTS announcement_read_trend (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '记录ID',
+    announcement_id BIGINT NOT NULL COMMENT '公告ID',
+    stat_time DATETIME NOT NULL COMMENT '统计时间点',
+    cumulative_read_count INT DEFAULT 0 COMMENT '累计阅读人数',
+    cumulative_confirm_count INT DEFAULT 0 COMMENT '累计确认人数',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    UNIQUE KEY uk_announcement_time (announcement_id, stat_time),
+    INDEX idx_announcement_id (announcement_id),
+    INDEX idx_stat_time (stat_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公告阅读趋势表';
