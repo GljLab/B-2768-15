@@ -52,6 +52,10 @@ public class AnnouncementService {
         Announcement announcement = announcementMapper.selectDetailById(id);
         if (announcement != null) {
             announcement.setTargets(targetMapper.selectByAnnouncementId(id));
+            int readCount = announcementMapper.countReadByAnnouncementId(id);
+            int totalCount = announcementMapper.countTotalByAnnouncementId(id);
+            announcement.setReadCount(readCount);
+            announcement.setTotalCount(totalCount);
         }
         return announcement;
     }

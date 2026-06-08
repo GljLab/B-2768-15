@@ -18,9 +18,12 @@ public class CommentRequest {
     @Schema(description = "回复的评论ID")
     private Long replyToId;
 
-    @Schema(description = "是否匿名: 1=是, 0=否")
-    private Integer isAnonymous;
+    @Schema(description = "是否匿名: true=是, false=否")
+    private Boolean isAnonymous;
 
     @Schema(description = "@的人员ID列表(逗号分隔)")
     private String mentionIds;
+
+    @Schema(description = "是否官方回复: true=是, false=否")
+    private Boolean isOfficial;
 }

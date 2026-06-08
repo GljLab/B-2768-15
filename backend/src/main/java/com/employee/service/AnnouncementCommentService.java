@@ -36,7 +36,7 @@ public class AnnouncementCommentService {
         comment.setAuthorName(authorName);
         comment.setAuthorType(authorType);
         comment.setContent(request.getContent());
-        comment.setIsAnonymous(request.getIsAnonymous() != null ? request.getIsAnonymous() : 0);
+        comment.setIsAnonymous(request.getIsAnonymous() != null && request.getIsAnonymous() ? 1 : 0);
         comment.setLikeCount(0);
         comment.setIsOfficial(0);
         comment.setIsDeleted(0);
@@ -47,7 +47,9 @@ public class AnnouncementCommentService {
             comment.setReplyToId(request.getReplyToId());
             AnnouncementComment parent = commentMapper.selectById(request.getParentId());
             if (parent != null && parent.getParentId() == null) {
-                if (authorType == 1 || isPublisherOrAdmin(announcementId, authorId, authorType)) {
+                if (request.getIsOfficial() != null && request.getIsOfficial()) {
+                    comment.setIsOfficial(1);
+                } else if (authorType == 1 || isPublisherOrAdmin(announcementId, authorId, authorType)) {
                     comment.setIsOfficial(1);
                 }
             }

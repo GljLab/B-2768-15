@@ -82,18 +82,35 @@ public class AnnouncementVersionService {
         wrapper.eq(AnnouncementVersion::getAnnouncementId, announcementId)
                .eq(AnnouncementVersion::getVersionNumber, versionNumber);
         AnnouncementVersion version = versionMapper.selectOne(wrapper);
-        if (version == null) return null;
-        VersionVO vo = new VersionVO();
-        vo.setId(version.getId());
-        vo.setAnnouncementId(version.getAnnouncementId());
-        vo.setVersionNumber(version.getVersionNumber());
-        vo.setVersionLabel("v" + version.getVersionNumber());
-        vo.setTitle(version.getTitle());
-        vo.setContent(version.getContent());
-        vo.setRevisionNote(version.getRevisionNote());
-        vo.setRevisedBy(version.getRevisedBy());
-        vo.setRevisedByName(version.getRevisedByName());
-        vo.setCreatedAt(version.getCreatedAt());
-        return vo;
+        if (version != null) {
+            VersionVO vo = new VersionVO();
+            vo.setId(version.getId());
+            vo.setAnnouncementId(version.getAnnouncementId());
+            vo.setVersionNumber(version.getVersionNumber());
+            vo.setVersionLabel("v" + version.getVersionNumber());
+            vo.setTitle(version.getTitle());
+            vo.setContent(version.getContent());
+            vo.setRevisionNote(version.getRevisionNote());
+            vo.setRevisedBy(version.getRevisedBy());
+            vo.setRevisedByName(version.getRevisedByName());
+            vo.setCreatedAt(version.getCreatedAt());
+            return vo;
+        }
+
+        Announcement announcement = announcementMapper.selectById(announcementId);
+        if (announcement != null && announcement.getCurrentVersion() != null
+                && versionNumber != null && versionNumber.equals(announcement.getCurrentVersion())) {
+            VersionVO vo = new VersionVO();
+            vo.setAnnouncementId(announcementId);
+            vo.setVersionNumber(announcement.getCurrentVersion());
+            vo.setVersionLabel("v" + announcement.getCurrentVersion());
+            vo.setTitle(announcement.getTitle());
+            vo.setContent(announcement.getContent());
+            vo.setRevisionNote("当前版本");
+            vo.setCreatedAt(announcement.getUpdatedAt() != null ? announcement.getUpdatedAt() : announcement.getCreatedAt());
+            return vo;
+        }
+
+        return null;
     }
 }

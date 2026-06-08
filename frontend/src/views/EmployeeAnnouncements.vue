@@ -290,7 +290,7 @@
               <span class="stat-number read">{{ currentAnnouncement.readCount || 0 }}</span>
             </a-descriptions-item>
             <a-descriptions-item label="待阅人数">
-              <span class="stat-number unread">{{ currentAnnouncement.unreadCount || 0 }}</span>
+              <span class="stat-number unread">{{ (currentAnnouncement.totalCount || 0) - (currentAnnouncement.readCount || 0) }}</span>
             </a-descriptions-item>
             <a-descriptions-item label="阅读率">
               <span class="stat-number rate">{{ getReadRate() }}%</span>
@@ -799,8 +799,7 @@ const getAttachmentUrl = (url) => {
 
 const getReadRate = () => {
   const read = currentAnnouncement.value?.readCount || 0
-  const unread = currentAnnouncement.value?.unreadCount || 0
-  const total = read + unread
+  const total = currentAnnouncement.value?.totalCount || 0
   if (total === 0) return 0
   return ((read / total) * 100).toFixed(1)
 }

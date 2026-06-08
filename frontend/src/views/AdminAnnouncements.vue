@@ -345,6 +345,12 @@
         </a-tab-pane>
         <a-tab-pane key="analytics" tab="数据分析">
           <div v-if="analyticsData" class="analytics-content">
+            <a-row :gutter="16" style="margin-bottom: 16px">
+              <a-col :span="6"><a-card size="small" :bordered="false"><a-statistic title="平均阅读时长" :value="analyticsData.avgReadDuration || 0" suffix="秒" /></a-card></a-col>
+              <a-col :span="6"><a-card size="small" :bordered="false"><a-statistic title="公告字数" :value="analyticsData.wordCount || 0" suffix="字" /></a-card></a-col>
+              <a-col :span="6"><a-card size="small" :bordered="false"><a-statistic title="可能快速划过" :value="analyticsData.isLikelySkimmed ? '是' : '否'" :value-style="analyticsData.isLikelySkimmed ? { color: '#f5222d' } : { color: '#52c41a' }" /></a-card></a-col>
+              <a-col :span="6"><a-card size="small" :bordered="false"><a-statistic title="部门阅读效率" :value="analyticsData.deptEfficiencyList?.length || 0" suffix="个部门" /></a-card></a-col>
+            </a-row>
             <a-row :gutter="16">
               <a-col :span="12"><a-card title="部门阅读效率" size="small" :bordered="false" class="chart-card"><div ref="deptChartRef" class="chart-container"></div></a-card></a-col>
               <a-col :span="12"><a-card title="阅读趋势" size="small" :bordered="false" class="chart-card"><div ref="trendChartRef" class="chart-container"></div></a-card></a-col>
@@ -400,7 +406,7 @@
               </div>
               <div class="version-item-actions">
                 <a-button type="link" size="small" @click="viewVersion(ver)">查看</a-button>
-                <a-button v-if="ver.versionNumber < currentAnnouncement.currentVersion" type="link" size="small" @click="openVersionCompare(ver)">与当前版对比</a-button>
+                <a-button v-if="ver.versionNumber < (currentAnnouncement.currentVersion || 999)" type="link" size="small" @click="openVersionCompare(ver)">与当前版对比</a-button>
               </div>
             </div>
           </a-timeline-item>
@@ -552,7 +558,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, nextTick, onBeforeUnmount } from 'vue'
+import { ref, reactive, onMounted, nextTick, onBeforeUnmount, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import {
   FileTextOutlined, ExclamationCircleOutlined, PushpinOutlined, EditOutlined,
@@ -951,10 +957,10 @@ const disposeCharts = () => {
 }
 
 const renderDeptChart = () => {
-  if (!deptChartRef.value || !analyticsData.value?.departmentEfficiency) return
+  if (!deptChartRef.value || !analyticsData.value?.deptEfficiencyList) return
   if (deptChartInstance) deptChartInstance.dispose()
   deptChartInstance = echarts.init(deptChartRef.value)
-  const ds = analyticsData.value.departmentEfficiency || []
+  const ds = analyticsData.value.deptEfficiencyList || []
   deptChartInstance.setOption({
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     grid: { left: 60, right: 20, top: 20, bottom: 40 },
@@ -965,26 +971,28 @@ const renderDeptChart = () => {
 }
 
 const renderTrendChart = () => {
-  if (!trendChartRef.value || !analyticsData.value?.readTrend) return
+  if (!trendChartRef.value || !analyticsData.value?.readTrendList) return
   if (trendChartInstance) trendChartInstance.dispose()
   trendChartInstance = echarts.init(trendChartRef.value)
-  const ts = analyticsData.value.readTrend || []
+  const ts = analyticsData.value.readTrendList || []
   trendChartInstance.setOption({
     tooltip: { trigger: 'axis' },
     grid: { left: 50, right: 20, top: 20, bottom: 40 },
-    xAxis: { type: 'category', data: ts.map(t => t.date), boundaryGap: false },
+    xAxis: { type: 'category', data: ts.map(t => t.statTime), boundaryGap: false },
     yAxis: { type: 'value', minInterval: 1 },
-    series: [{ type: 'line', data: ts.map(t => t.count), smooth: true,
+    series: [{ name: '累计阅读', type: 'line', data: ts.map(t => t.cumulativeReadCount), smooth: true,
       areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(102,126,234,0.3)' }, { offset: 1, color: 'rgba(102,126,234,0.02)' }]) },
-      lineStyle: { color: '#667eea', width: 2 }, itemStyle: { color: '#667eea' } }]
+      lineStyle: { color: '#667eea', width: 2 }, itemStyle: { color: '#667eea' } },
+      { name: '累计确认', type: 'line', data: ts.map(t => t.cumulativeConfirmCount), smooth: true,
+      lineStyle: { color: '#52c41a', width: 2 }, itemStyle: { color: '#52c41a' } }]
   })
 }
 
 const renderDurationChart = () => {
-  if (!durationChartRef.value || !analyticsData.value?.durationVsWordCount) return
+  if (!durationChartRef.value || !analyticsData.value) return
   if (durationChartInstance) durationChartInstance.dispose()
   durationChartInstance = echarts.init(durationChartRef.value)
-  const d = analyticsData.value.durationVsWordCount
+  const d = analyticsData.value
   durationChartInstance.setOption({
     tooltip: { trigger: 'axis' }, legend: { data: ['平均阅读时长(秒)', '字数'], top: 0 },
     grid: { left: 60, right: 60, top: 40, bottom: 30 },
@@ -1024,13 +1032,20 @@ const viewVersion = async (ver) => {
 
 const openVersionCompare = async (ver) => {
   try {
-    const [oldRes, curRes] = await Promise.all([
-      getAdminVersion(currentAnnouncement.value.id, ver.versionNumber),
-      getAdminVersion(currentAnnouncement.value.id, currentAnnouncement.value.currentVersion)
-    ])
+    const oldRes = await getAdminVersion(currentAnnouncement.value.id, ver.versionNumber)
     compareOldVersion.value = oldRes.data || ver
-    compareCurrentVersion.value = curRes.data || {}
-  } catch { compareOldVersion.value = ver; compareCurrentVersion.value = {} }
+    const curVer = currentAnnouncement.value.currentVersion
+    if (curVer) {
+      const curRes = await getAdminVersion(currentAnnouncement.value.id, curVer)
+      if (curRes.data) {
+        compareCurrentVersion.value = curRes.data
+      } else {
+        compareCurrentVersion.value = { versionNumber: curVer, content: currentAnnouncement.value.content, title: currentAnnouncement.value.title, createdAt: currentAnnouncement.value.updatedAt || currentAnnouncement.value.createdAt }
+      }
+    } else {
+      compareCurrentVersion.value = { versionNumber: 1, content: currentAnnouncement.value.content, title: currentAnnouncement.value.title, createdAt: currentAnnouncement.value.createdAt }
+    }
+  } catch { compareOldVersion.value = ver; compareCurrentVersion.value = { versionNumber: currentAnnouncement.value.currentVersion || 1, content: currentAnnouncement.value.content, title: currentAnnouncement.value.title } }
   showVersionCompareModal.value = true
 }
 
@@ -1132,6 +1147,10 @@ onMounted(() => {
   fetchCategories()
   fetchStatistics()
   fetchAnnouncementList()
+})
+
+watch(activeTab, (val) => {
+  if (val === 'my') fetchMyAnnouncementList()
 })
 </script>
 
